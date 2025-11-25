@@ -220,7 +220,7 @@ const Monitor: React.FC = () => {
               {errorLogs.slice(0, 5).map((log, index) => (
                 <div key={index} style={{ marginBottom: '12px', padding: '12px', backgroundColor: '#f5f5f5', borderRadius: '4px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text strong>{new Date(log.timestamp).toLocaleString()}</Text>
+                    <Text strong>{log.timestamp.toLocaleString()}</Text>
                     <Text type="danger">{log.message.split(':')[0] || '未知错误'}</Text>
                   </div>
                   <Text ellipsis style={{ display: 'block', marginTop: '8px' }}>{log.message}</Text>
@@ -315,9 +315,17 @@ const Monitor: React.FC = () => {
                     yField="count"
                     smooth
                     color="#1890ff"
-                    tooltip={{ formatter: (datum: any) => ({ name: datum.time, value: datum.count }) }}
+                    tooltip={{ 
+                      formatter: (datum: any) => ({ 
+                        name: datum.time, 
+                        value: datum.count 
+                      }) 
+                    }}
                     point={{ size: 6, shape: 'circle' }}
                     activePoint={{ size: 8 }}
+                    label={{ style: { fill: '#aaa', fontSize: 12 } }}
+                    xAxis={{ label: { autoHide: true, autoRotate: false } }}
+                    yAxis={{ label: { formatter: (value: number) => value.toString() } }}
                   />
               </div>
             ) : (

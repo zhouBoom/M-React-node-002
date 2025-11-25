@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { ClearOutlined, EyeOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { safeLocalStorage } from '../utils/localStorage';
-import { generateTestLogs, clearTestLogs } from '../utils/testLogs';
+import { generateTestLogs } from '../utils/testLogs';
 
 
 const { Title, Text } = Typography;
