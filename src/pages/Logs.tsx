@@ -1,16 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Typography, Table, Empty, Card, Button, Space, Modal } from 'antd';
 import { motion } from 'framer-motion';
 import { ClearOutlined, EyeOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { safeLocalStorage } from '../utils/localStorage';
+import { generateTestLogs, clearTestLogs } from '../utils/testLogs';
 
 
 const { Title, Text } = Typography;
 
 // 错误日志类型定义
 interface ErrorLog {
-  timestamp: string;
+  timestamp: Date;
   message: string;
   stack?: string;
   componentName?: string;
@@ -21,12 +22,19 @@ const Logs: React.FC = () => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedLog, setSelectedLog] = useState<ErrorLog | null>(null);
 
-  // 从localStorage加载错误日志
-  const loadErrorLogs = () => {
+  // 从localStorage加载错误日志 - 优化版本
+  const loadErrorLogs = useCallback(() => {
     try {
       const logs = safeLocalStorage.getItem('error_logs');
       if (logs) {
-        setErrorLogs(JSON.parse(logs));
+        // 使用JSON.parse的reviver函数优化性能
+        const parsedLogs = JSON.parse(logs, (key, value) => {
+          if (key === 'timestamp') {
+            return new Date(value);
+          }
+          return value;
+        });
+        setErrorLogs(parsedLogs);
       } else {
         setErrorLogs([]);
       }
@@ -34,7 +42,7 @@ const Logs: React.FC = () => {
       console.error('加载错误日志失败:', error);
       setErrorLogs([]);
     }
-  };
+  }, []);
 
   // 清空错误日志
   const clearErrorLogs = () => {
@@ -62,35 +70,38 @@ const Logs: React.FC = () => {
     loadErrorLogs();
   }, []);
 
-  // 表格列配置
-  const columns: ColumnsType<ErrorLog> = [
-    {
-      title: '时间',
-      dataIndex: 'timestamp',
+  // 表格列配置 - 优化版本
+  const columns: ColumnsType<ErrorLog> = useMemo(() => [
+    { 
+      title: '时间', 
+      dataIndex: 'timestamp', 
       key: 'timestamp',
-      sorter: (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
+      sorter: (a, b) => a.timestamp.getTime() - b.timestamp.getTime(),
       render: (timestamp) => (
-        <Text>{new Date(timestamp).toLocaleString()}</Text>
+        <Text>{timestamp.toLocaleString()}</Text>
       ),
       width: 200,
+      fixed: 'left',
     },
-    {
-      title: '错误信息',
-      dataIndex: 'message',
+    { 
+      title: '错误信息', 
+      dataIndex: 'message', 
       key: 'message',
       ellipsis: true,
+      width: 400,
     },
-    {
-      title: '组件名称',
-      dataIndex: 'componentName',
+    { 
+      title: '组件名称', 
+      dataIndex: 'componentName', 
       key: 'componentName',
       ellipsis: true,
       width: 150,
     },
-    {
-      title: '操作',
+    { 
+      title: '操作', 
       key: 'action',
       width: 100,
+      fixed: 'right',
       render: (_, record) => (
         <Space size="middle">
           <Button 
@@ -102,7 +113,7 @@ const Logs: React.FC = () => {
         </Space>
       ),
     },
-  ];
+  ], []);
 
   return (
     <div className="container">
@@ -113,15 +124,24 @@ const Logs: React.FC = () => {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
             <Title level={2}>运行时错误日志</Title>
-            <Button 
-              type="default" 
-              icon={<ClearOutlined />} 
-              onClick={clearErrorLogs}
-              disabled={errorLogs.length === 0}
-              title="清空日志"
-            >
-              清空日志
-            </Button>
+            <Space>
+              <Button 
+                type="primary" 
+                onClick={() => generateTestLogs(10000)}
+                title="生成10000条测试日志"
+              >
+                生成测试日志
+              </Button>
+              <Button 
+                type="default" 
+                icon={<ClearOutlined />} 
+                onClick={clearErrorLogs}
+                disabled={errorLogs.length === 0}
+                title="清空日志"
+              >
+                清空日志
+              </Button>
+            </Space>
           </div>
 
           {errorLogs.length === 0 ? (
@@ -143,10 +163,14 @@ const Logs: React.FC = () => {
                 <Table
                   columns={columns}
                   dataSource={errorLogs}
-                  rowKey="timestamp"
-                  pagination={{ pageSize: 10 }}
-                  scroll={{ x: 800 }}
+                  rowKey={(record, index) => `${record.timestamp.getTime()}-${index}`}
+                  pagination={false}
+                  scroll={{ x: 1000, y: 'calc(100vh - 200px)' }}
                   className="error-log-table"
+                  size="small"
+                  bordered={false}
+                  rowClassName={() => 'log-row'}
+                  virtual={false}
                 />
               </Card>
             </motion.div>
@@ -194,3 +218,36 @@ const Logs: React.FC = () => {
 };
 
 export default Logs;
+
+// 全局样式优化
+const style = document.createElement('style');
+style.textContent = `
+  .error-log-table {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  
+  .error-log-table .ant-table-tbody > tr > td {
+    padding: 8px 16px;
+  }
+  
+  .error-log-table .ant-table-thead > tr > th {
+    padding: 12px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    background-color: #fafafa;
+  }
+  
+  .log-row {
+    transition: all 0.1s ease;
+  }
+  
+  .log-row:hover {
+    background-color: #f5f5f5;
+  }
+  
+  .container {
+    padding: 24px;
+  }
+`;
+document.head.appendChild(style);
